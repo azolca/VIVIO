@@ -1,0 +1,50 @@
+# VIVIO corpus extractor build (PLAN.md 4.3). Derived from Makefile.learn.
+#   nmake -f Makefile.extract   -> extract.exe (with -DLEARNER)
+# Run with --prior-dir pointing at the dir holding *_synthesized.bin.
+EXE = extract.exe
+
+EVAL_VER=EVAL_TWIG
+EVAL_OBJ=evaluate_twig_extract.obj
+LEARNFLAGS = -DLEARNER
+
+USE_DFPN=yes
+
+OBJS = mate1ply.obj misc.obj timeman.obj $(EVAL_OBJ) position.obj \
+	 tt.obj \
+	 movegen.obj search.obj uci.obj movepick.obj thread.obj ucioption.obj \
+	 benchmark.obj book.obj \
+	 shogi.obj mate.obj problem.obj extract_main.obj
+
+CC=cl
+LD=link
+
+FLAGS = -DNDEBUG -D$(EVAL_VER) -DNANOHA -DCHK_PERFORM  \
+	-DOLD_LOCKS /favor:AMD64 /EHsc /D_CRT_SECURE_NO_WARNINGS \
+	 /GL /Zc:forScope \
+	-DUSE_POPCNT -DUSE_PEXT $(LEARNFLAGS)
+
+!IF "$(USE_DFPN)" == "yes"
+FLAGS = $(FLAGS) -DUSE_DFPN
+OBJS = $(OBJS) SearchMateDFPN.obj
+!ENDIF
+
+CXXFLAGS=$(FLAGS) /MD /W3 /nologo /Ox /Ob2 /GS- /Gm /Zi
+LDFLAGS=/NOLOGO /STACK:16777216,32768 /out:$(EXE) /LTCG /DEBUG
+
+all: $(EXE)
+
+$(EXE) : $(OBJS)
+	$(LD) $(LDFLAGS) $(OBJS) User32.lib
+
+.cpp.obj :
+	$(CC) $(CXXFLAGS) /c $*.cpp
+
+$(EVAL_OBJ) : evaluate_twig.cpp learn_hook.h
+	$(CC) $(CXXFLAGS) /Fo$(EVAL_OBJ) /c evaluate_twig.cpp
+
+extract_main.obj : extract_main.cpp learn_hook.h
+	$(CC) $(CXXFLAGS) /Foextract_main.obj /c extract_main.cpp
+
+clean :
+	del /q *.obj
+	del /q $(EXE)
